@@ -16,3 +16,11 @@ macOS 14以降で、SwiftとmacOS SDKを含むXcodeまたはCommand Line Tools�
 - `Sources/` にアプリとMCPサーバー、`Claude/` に同梱拡張の設定があります。
 - `Resources/` にサンプル画像と編集可能な注釈があります。
 - `Tests/` にテスト、`Scripts/` に開発用の再起動処理があります。
+
+## ライセンスとサンプル画像
+
+DirectorPadのコードと同梱サンプルは [MIT License](../LICENSE) で提供しています。
+
+[サンプル画像](../Resources/Sample.jpg)は、DirectorPad用に描いた風景に架空のWebページを重ねたものです。[背景の生成コード](../Scripts/landscape.cjs)は固定シード `802` を使い、8層の山並み、雲、霧、太陽をピクセルごとに描きます。赤い囲み・矢印・文字は [編集可能な注釈](../Resources/Sample.json) として別に保存しています。
+
+背景だけを再生成するときは、Node.jsと `sharp` が使える環境で `node Scripts/landscape.cjs > alpine.jpg` を実行します。通常のアプリのビルドにはどちらも不要です。

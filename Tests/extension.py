@@ -10,6 +10,9 @@ import tempfile
 with tempfile.TemporaryDirectory(prefix="Pad extension ") as temp:
     base = Path(temp)
     subprocess.run(["/usr/bin/unzip", "-q", sys.argv[1], "-d", temp], check=True)
+    license_text = (Path(__file__).resolve().parents[1] / "LICENSE").read_bytes()
+    assert (Path(sys.argv[1]).parent / "LICENSE").read_bytes() == license_text
+    assert (base / "LICENSE").read_bytes() == license_text
     manifest = json.loads((base / "manifest.json").read_text())
     server = manifest["server"]
     config = server["mcp_config"]

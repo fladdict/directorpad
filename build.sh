@@ -37,18 +37,18 @@ flags=(-swift-version 5 -sdk "$sdk" -target "$(uname -m)-apple-macos14" -module-
 swiftc "${flags[@]}" Sources/*.swift -o .build/DirectorPad
 cp Info.plist "$out/"
 cp .build/DirectorPad "$out/MacOS/"
-cp Resources/Sample.jpg Resources/Sample.json "$out/Resources/"
+cp LICENSE Resources/Sample.jpg Resources/Sample.json "$out/Resources/"
 if [[ -f Icon.swift ]]; then
     swiftc "${flags[@]}" Icon.swift -o .build/icon
     .build/icon
     cp .build/DirectorPad.icns "$out/Resources/DirectorPad.icns"
 fi
 mkdir -p .build/claude/server
-cp Claude/manifest.json .build/claude/
+cp LICENSE Claude/manifest.json .build/claude/
 cp .build/DirectorPad.iconset/icon_128x128.png .build/claude/icon.png
 cp .build/DirectorPad .build/claude/server/
 codesign --force --sign - .build/claude/server/DirectorPad
-(cd .build/claude && /usr/bin/zip -q -X - manifest.json icon.png server/DirectorPad) > "$out/Resources/DirectorPad.mcpb"
+(cd .build/claude && /usr/bin/zip -q -X - manifest.json LICENSE icon.png server/DirectorPad) > "$out/Resources/DirectorPad.mcpb"
 codesign --force --sign "${signer:--}" "$bundle"
 codesign --verify --strict "$bundle"
 if [[ "$mode" == test || "$mode" == dev || "$mode" == prepare ]]; then
