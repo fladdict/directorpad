@@ -47,7 +47,7 @@ struct HistoryReveal: ViewModifier, Animatable {
 struct HistorySidebar: View {
     static let width: CGFloat = 184
     @ObservedObject var pad: Pad
-    @State private var deletion: HistoryDeletion?
+    @ViewState private var deletion: HistoryDeletion?
     var body: some View {
         VStack(spacing:0) {
             Text("作業一覧").font(.system(size:12,weight:.semibold))

@@ -1,13 +1,17 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+// Select the SwiftUI property wrapper explicitly. Some standalone command-line
+// toolchains ship the macOS 27 SDK without the SwiftUI macro plug-in.
+typealias ViewState<Value> = SwiftUI.State<Value>
+
 let ink = Color(nsColor:NSColor(hex:"242427"))
 let accent = Color(nsColor:NSColor(hex:"1463D6"))
 let muted = Color(nsColor:NSColor(hex:"717177"))
 
 struct Rollover: ViewModifier {
     @Environment(\.isEnabled) private var enabled
-    @State private var inside = false
+    @ViewState private var inside = false
     var primary = false
 
     func body(content: Content) -> some View {
@@ -83,7 +87,7 @@ struct Prints: View {
 struct Workspace: View {
     @ObservedObject var pad: Pad
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State var dropping = false
+    @ViewState var dropping = false
     var body: some View {
         HStack(spacing:0) {
             if pad.historyProblem == nil && !pad.recent.isEmpty {
@@ -260,7 +264,7 @@ struct AdaptivePanel<Content: View>: View {
     let title: String
     var back: (() -> Void)? = nil
     @ViewBuilder var content: () -> Content
-    @State private var height: CGFloat = 400
+    @ViewState private var height: CGFloat = 400
 
     var body: some View {
         let available = (pad.window?.screen ?? NSScreen.main)?.visibleFrame.height ?? 810

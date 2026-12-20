@@ -3,7 +3,7 @@ import SwiftUI
 // Only takes space when an action is needed. Successfully saved edits stay quiet.
 struct SaveNotice: View {
     @ObservedObject var pad: Pad
-    @State private var confirmCopy = false
+    @ViewState private var confirmCopy = false
 
     var body: some View {
         if let problem = pad.saveProblem {
@@ -40,7 +40,7 @@ struct SaveNotice: View {
 
 struct ProtectedHistory: View {
     @ObservedObject var pad: Pad
-    @State private var confirming = false
+    @ViewState private var confirming = false
     private var count: Int { pad.historyStorage.recoveryBoards.count }
 
     private func chooseArchive() {

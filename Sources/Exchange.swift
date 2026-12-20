@@ -2,11 +2,11 @@ import SwiftUI
 
 struct Inbox: View {
     @ObservedObject var pad: Pad
-    @State var selected: UUID?
-    @State var result = false
-    @State var preview: NSImage?
-    @State var issue = ""
-    @State private var note = ""
+    @ViewState var selected: UUID?
+    @ViewState var result = false
+    @ViewState var preview: NSImage?
+    @ViewState var issue = ""
+    @ViewState private var note = ""
     var current: Request? { pad.requests.first { $0.id == selected } }
 
     func view(_ r: Request, result: Bool) {

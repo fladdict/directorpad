@@ -4,14 +4,14 @@ import SwiftUI
 // instructions must not lose a draft or silently choose another connection.
 struct ShareView: View {
     @ObservedObject var pad: Pad
-    @State private var selection: UUID?
-    @State private var note = ""
-    @State private var original = false
-    @State private var error = ""
-    @State private var switchError = ""
-    @State private var preview: NSImage?
-    @State private var previewed: Board?
-    @State private var guide = false
+    @ViewState private var selection: UUID?
+    @ViewState private var note = ""
+    @ViewState private var original = false
+    @ViewState private var error = ""
+    @ViewState private var switchError = ""
+    @ViewState private var preview: NSImage?
+    @ViewState private var previewed: Board?
+    @ViewState private var guide = false
     private var chosen: Peer? { pad.peers.first { $0.id == selection } }
 
     var body: some View {

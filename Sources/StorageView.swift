@@ -2,9 +2,9 @@ import SwiftUI
 
 struct StorageView: View {
     @ObservedObject var pad: Pad
-    @State private var confirming = false
-    @State private var storageBytes: Int64?
-    @State private var issue: String?
+    @ViewState private var confirming = false
+    @ViewState private var storageBytes: Int64?
+    @ViewState private var issue: String?
 
     var body: some View {
         AdaptivePanel(pad:pad,title:"保存とプライバシー") { contents }

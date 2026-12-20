@@ -32,7 +32,7 @@ fi
 bundle=${APP_OUT:-DirectorPad.app}
 out="$bundle/Contents"
 mkdir -p "$out/MacOS" "$out/Resources" .build
-sdk="$(xcrun --sdk macosx26.5 --show-sdk-path 2>/dev/null || xcrun --sdk macosx --show-sdk-path)"
+sdk="$(xcrun --sdk macosx --show-sdk-path)"
 flags=(-swift-version 5 -sdk "$sdk" -target "$(uname -m)-apple-macos14" -module-cache-path .build/modules)
 swiftc "${flags[@]}" Sources/*.swift -o .build/DirectorPad
 cp Info.plist "$out/"

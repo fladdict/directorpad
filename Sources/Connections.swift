@@ -27,7 +27,7 @@ enum AIClient: String, CaseIterable {
 
 struct MCPStatusSwitch: View {
     @ObservedObject var pad: Pad
-    @State private var confirmOff = false
+    @ViewState private var confirmOff = false
     @Binding var error: String
 
     private func change(_ enabled: Bool) {
@@ -58,7 +58,7 @@ struct MCPStatusSwitch: View {
 
 struct MCPControl: View {
     @ObservedObject var pad: Pad
-    @State private var error = ""
+    @ViewState private var error = ""
 
     var body: some View {
         VStack(alignment:.leading,spacing:7) {
@@ -89,8 +89,8 @@ struct MCPControl: View {
 struct CopyForChat: View {
     @ObservedObject var pad: Pad
     var compact = false
-    @State private var copied: UUID?
-    @State private var issue: String?
+    @ViewState private var copied: UUID?
+    @ViewState private var issue: String?
 
     var body: some View {
         VStack(alignment:.leading,spacing:4) {
@@ -119,9 +119,9 @@ struct ConnectView: View {
     @ObservedObject var pad: Pad
     var back: (() -> Void)?
     @AppStorage(AIClient.guideKey) private var client: AIClient = .chatGPT
-    @State private var feedback = ""
-    @State private var copied = false
-    @State private var copiedField: String?
+    @ViewState private var feedback = ""
+    @ViewState private var copied = false
+    @ViewState private var copiedField: String?
     private var executable: String { Bundle.main.executableURL!.path }
     private var extensionFile: URL? { Bundle.main.url(forResource:"DirectorPad",withExtension:"mcpb") }
     private var command: String {
