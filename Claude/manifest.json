@@ -2,8 +2,8 @@
   "manifest_version": "0.3",
   "name": "directorpad",
   "display_name": "DirectorPad",
-  "version": "0.1.2",
-  "description": "DirectorPad で選んで共有した画像と注釈を Claude で確認し、結果の PNG を返します。同じ Mac 上の DirectorPad で MCP をオンにしてください。",
+  "version": "0.1.3",
+  "description": "DirectorPadで許可した画像と注釈をClaudeから取得し、修正後のPNGを返せます。",
   "author": { "name": "DirectorPad" },
   "icon": "icon.png",
   "compatibility": { "platforms": ["darwin"] },
@@ -16,6 +16,8 @@
     }
   },
   "tools": [
+    { "name": "get_canvas", "description": "DirectorPadで開いている画像、または許可された一覧から選んだ画像と注釈を取得" },
+    { "name": "list_canvases", "description": "アクセスが許可された画像の一覧を取得" },
     { "name": "list_shared_requests", "description": "この接続に共有された依頼を一覧表示" },
     { "name": "get_request", "description": "選んだ依頼の画像・注釈・指示を取得" },
     { "name": "add_result", "description": "確認した依頼に PNG 画像を返信" }

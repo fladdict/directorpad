@@ -55,6 +55,17 @@ final class Pad: ObservableObject {
     @Published private(set) var mcpEnabled = false
     @Published var peers = [Peer]()
     @Published var requests = [Request]()
+    @Published var accessRules = AccessRules()
+    @Published var rulesIssue: String?
+    var accessSelections: [UUID:CanvasSelection] = [:]
+    var accessPrompt: AccessPrompt? {
+        didSet { if oldValue?.id != accessPrompt?.id { onPromptChanged?(accessPrompt) } }
+    }
+    var onPromptChanged: ((AccessPrompt?) -> Void)?
+    var verifyLauncher: (pid_t,AgentApp) -> Bool = { pid,app in
+        guard let parent = AgentApp.parent(of:pid) else { return false }
+        return AgentApp.identify(launcher:parent) == app && AgentApp.parent(of:pid) == parent
+    }
     let connectionMonitor = ConnectionMonitor()
     @Published var connectionIssue: String?
     // A single Undo step can also cover several thumbnails cleared together.
@@ -87,15 +98,31 @@ final class Pad: ObservableObject {
         self.store = store
         self.captureSource = captureSource
         historyStorage = HistoryStorage(store)
+        reloadAccessRules()
         reloadHistory()
         refresh()
     }
 
     func applyConnections(_ state: ConnectionState) {
-        if state.enabled != mcpEnabled { mcpEnabled = state.enabled }
+        if state.enabled != mcpEnabled {
+            mcpEnabled = state.enabled
+            accessSelections.removeAll()
+            reloadAccessRules()
+        }
         if state.peers != peers { peers = state.peers }
-        if let latest = state.requests, latest != requests { requests = latest }
+        if let latest = state.requests, latest != requests {
+            if state.shouldNotify {
+                let fetched = Set(requests.lazy.filter(\.fetched).map(\.id))
+                if let fetch = latest.first(where:{
+                    $0.accessID != nil && $0.fetched && !$0.revoked && !fetched.contains($0.id)
+                }) {
+                    notify("\(fetch.peer.label) が画像を取得しました")
+                }
+            }
+            requests = latest
+        }
         if connectionIssue != nil { connectionIssue = nil }
+        if state.shouldNotify || !state.enabled { processAccess(state.pending) }
     }
 
     func setMCPEnabled(_ enabled: Bool) throws {

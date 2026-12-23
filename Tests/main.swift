@@ -24,16 +24,27 @@ final class Client {
         try child.run()
         _ = try send("initialize",["protocolVersion":"2025-06-18","clientInfo":["name":"Test"]])
         let list = try send("tools/list")
-        precondition((list["tools"] as? [JSON])?.count == 3)
+        let tools = (list["tools"] as? [JSON] ?? []).compactMap { $0["name"] as? String }
+        precondition(Set(tools) == ["get_canvas","list_canvases","list_shared_requests","get_request","add_result"])
     }
     func stop() {
         input.fileHandleForWriting.closeFile()
         child.waitUntilExit()
     }
     func send(_ method:String, _ params:JSON = [:]) throws -> JSON {
+        try start(method,params)
+        return try readResponse()
+    }
+    func start(_ method:String, _ params:JSON = [:]) throws {
         id += 1
         let obj:JSON = ["jsonrpc":"2.0","method":method,"params":params,"id":id]
         try input.fileHandleForWriting.write(contentsOf:JSONSerialization.data(withJSONObject:obj) + Data([10]))
+    }
+    func cancel() throws {
+        let obj:JSON = ["jsonrpc":"2.0","method":"notifications/cancelled","params":["requestId":id]]
+        try input.fileHandleForWriting.write(contentsOf:JSONSerialization.data(withJSONObject:obj) + Data([10]))
+    }
+    func readResponse() throws -> JSON {
         var data = Data()
         while data.last != 10 {
             let next = output.fileHandleForReading.availableData
@@ -558,6 +569,8 @@ func test() throws {
     try testWorkOrder(png)
     try testCanvasInteraction(png)
     try testSharePanels(png)
+    try testCanvasAccess(png)
+    try testAccessSettings(png)
     try testCaptureRecovery(png)
     try testSample(png)
     try pad.open(png)

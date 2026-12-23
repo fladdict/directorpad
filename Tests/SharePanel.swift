@@ -36,7 +36,7 @@ func testSharePanels(_ png: Data) throws {
     try pad.setMCPEnabled(true)
     let waiting = settle(share)
     precondition(pad.mcpEnabled && pad.peers.isEmpty && waiting >= off-1)
-    let peer = Peer(id:UUID(),pid:100,name:"Example",supportsSwitch:true)
+    let peer = Peer(id:UUID(),pid:100,name:"Example",supportsSwitch:true,application:.chatGPT,supportsAccess:true)
     pad.peers = [peer]
     let connected = settle(share)
     precondition(connected > waiting || waiting >= maximum-1)
@@ -63,4 +63,24 @@ func testSharePanels(_ png: Data) throws {
     check(Inbox(pad:pad))
     precondition(pad.board == initial && pad.requests.isEmpty && pad.mcpEnabled)
     print("PASS  bounded sheet layout for four client guides, storage and shared history")
+
+    let unknown = Peer(id:UUID(),pid:101,name:"ChatGPT",supportsSwitch:true,supportsAccess:true)
+    precondition(peer.label == "ChatGPT" && unknown.label == "未確認のアプリ")
+    for call in [AccessCall(peer:peer,action:.image), AccessCall(peer:peer,action:.list),
+                 AccessCall(peer:peer,action:.image,original:true), AccessCall(peer:unknown,action:.image),
+                 AccessCall(peer:unknown,action:.list)] {
+        var item = initial
+        item.note = String(repeating:"指示文が長い場合", count:40)
+        let prompt = AccessPrompt(call:call,target:item,authorizedScope:.ask)
+        let view = NSHostingView(rootView:AccessDialog(prompt:prompt,preview:pad.image,count:1000) { _,_ in
+            preconditionFailure("Merely opening the prompt cannot approve a request")
+        })
+        window.contentView = view
+        window.setContentSize(view.fittingSize)
+        RunLoop.current.run(until:Date().addingTimeInterval(0.05))
+        let size = view.fittingSize
+        precondition(abs(size.width-490) < 1 && size.height >= 200 && size.height <= 560)
+    }
+    precondition(pad.requests.isEmpty && pad.accessRules == AccessRules())
+    print("PASS  image, list, original and unverified access prompts fit with long notes and do not grant access")
 }

@@ -32,6 +32,9 @@ xcuserdata/
 /editing.json
 /recovery.json
 /mcp-enabled.json
+/ai-permissions.json
+/access-queue/
+/peers/
 /docs/downloads/
 *.png
 *.jpg
@@ -39,3 +42,4 @@ xcuserdata/
 *.heic
 *.webp
 !/Resources/Sample.jpg
+!/.github/assets/access.png

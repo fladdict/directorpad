@@ -61,7 +61,9 @@ struct Peer: Codable, Identifiable, Equatable {
     let name: String
     var supportsSwitch: Bool?
     var serverVersion: String?
-    var label: String { "\(name) · \(pid)" }
+    var application: AgentApp?
+    var supportsAccess: Bool?
+    var label: String { application?.title ?? (supportsAccess == true ? "未確認のアプリ" : name) }
 }
 
 struct Request: Codable, Identifiable, Equatable {
@@ -75,6 +77,9 @@ struct Request: Codable, Identifiable, Equatable {
     var fetched = false
     var resultID: String?
     var opened = false
+    // Pulled images are delivered only to the originating call. Snapshots stay
+    // available locally for comparison and a single reply.
+    var accessID: UUID?
     var label: String { String(id.uuidString.prefix(6)) }
     var status: String {
         if revoked { return "解除済み" }
@@ -107,7 +112,7 @@ struct Store {
     init(root: URL? = nil) throws {
         self.root = root ?? FileManager.default.urls(for: .applicationSupportDirectory,
             in: .userDomainMask)[0].child("DirectorPad")
-        for dir in [self.root, peers, shares, assets] {
+        for dir in [self.root, peers, shares, assets, accessQueue] {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
                                                      attributes: [.posixPermissions: 0o700])
         }
@@ -144,7 +149,7 @@ struct Store {
         return try FileManager.default.contentsOfDirectory(at: peers, includingPropertiesForKeys: nil)
             .compactMap { try? $0.load(Peer.self) }
             .filter { $0.supportsSwitch == true && $0.pid > 0 && kill($0.pid, 0) == 0 }
-            .sorted { $0.label < $1.label }
+            .sorted { ($0.label,$0.id.uuidString) < ($1.label,$1.id.uuidString) }
     }
 
     func requireMCP() throws {
@@ -163,6 +168,8 @@ struct Store {
             // revoking the previous session before the next enable can grant access.
             if !enabled { try mcpSetting.save(false) }
             defer { signalRequestChange() }
+            try clearAccessQueue()
+            try resetAllowedApps()
             for var request in try requests() where !request.revoked {
                 request.revoked = true
                 try folder(request.id).child("request.json").save(request)
@@ -184,21 +191,26 @@ struct Store {
 
     func publish(_ board: Board, png: Data, peer: Peer, original: Bool) throws -> Request {
         try locked {
-            try requireMCP()
-            guard try connections().contains(peer) else { throw PadError("接続が終了しました。再接続してください。") }
-            let request = Request(peer: peer, boardID: board.id, revision: board.revision, original: original)
-            let dir = folder(request.id)
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
-            do {
-                try dir.child("board.json").save(board.sharingSnapshot)
-                try png.write(to: dir.child("marked.png"), options: .atomic)
-                try dir.child("request.json").save(request)
-                signalRequestChange()
-                return request
-            } catch {
-                try? FileManager.default.removeItem(at: dir)
-                throw error
-            }
+            try makeSnapshot(board,png:png,peer:peer,original:original)
+        }
+    }
+
+    // The history lock is acquired first by the editor. Call under the MCP lock.
+    func makeSnapshot(_ board: Board, png: Data, peer: Peer, original: Bool, accessID: UUID? = nil) throws -> Request {
+        try requireMCP()
+        guard try connections().contains(peer) else { throw PadError("接続が終了しました。再接続してください。") }
+        let request = Request(peer: peer, boardID: board.id, revision: board.revision, original: original, accessID: accessID)
+        let dir = folder(request.id)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        do {
+            try dir.child("board.json").save(board.sharingSnapshot)
+            try png.write(to: dir.child("marked.png"), options: .atomic)
+            try dir.child("request.json").save(request)
+            signalRequestChange()
+            return request
+        } catch {
+            try? FileManager.default.removeItem(at: dir)
+            throw error
         }
     }
 

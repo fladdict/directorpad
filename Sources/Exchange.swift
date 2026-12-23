@@ -73,10 +73,10 @@ struct Inbox: View {
                     ScrollView { Text(note).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading) }
                         .frame(height:42)
                 }
-                if !r.revoked && !pad.peers.contains(r.peer) {
-                    Text("接続が終了しました。再接続後に新しく共有してください。").foregroundStyle(.secondary)
+                if !r.revoked && r.resultID == nil && !pad.peers.contains(r.peer) {
+                    Text("接続が終了しました。AIアプリのチャットでもう一度依頼してください。").foregroundStyle(.secondary)
                 }
-                Text("共有を解除すると、今後の取得と返答が止まります。取得済みのデータは相手側に残ります。")
+                Text("「共有を解除」はこの依頼にだけ適用されます。アプリのアクセス許可は「AI 接続」で変更できます。")
                     .font(.caption).foregroundStyle(.secondary)
             }
             if !issue.isEmpty { Text(issue).foregroundStyle(.red) }

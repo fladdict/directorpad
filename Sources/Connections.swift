@@ -30,6 +30,13 @@ struct MCPStatusSwitch: View {
     @ViewState private var confirmOff = false
     @Binding var error: String
 
+    private var status: (String,Color) {
+        if !pad.mcpEnabled { return ("オフ",muted) }
+        if pad.peers.isEmpty { return ("接続待ち",.orange) }
+        if !pad.peers.contains(where:{ $0.supportsAccess == true }) { return ("再接続が必要",.orange) }
+        return ("接続中",.green)
+    }
+
     private func change(_ enabled: Bool) {
         do {
             try pad.setMCPEnabled(enabled)
@@ -39,11 +46,12 @@ struct MCPStatusSwitch: View {
 
     var body: some View {
         HStack(spacing:7) {
-            Circle().fill(!pad.mcpEnabled ? muted : pad.peers.isEmpty ? .orange : .green).frame(width:7,height:7)
-            Text(!pad.mcpEnabled ? "オフ" : pad.peers.isEmpty ? "接続待ち" : "接続中 · \(pad.peers.count)")
+            Circle().fill(status.1).frame(width:7,height:7)
+            Text(status.0)
                 .foregroundStyle(.secondary).font(.callout)
             Toggle("MCP 連携",isOn:Binding(get:{ pad.mcpEnabled },set:{ enabled in
-                if !enabled && pad.requests.contains(where:{ !$0.revoked }) { confirmOff = true }
+                if !enabled && (pad.requests.contains(where:{ !$0.revoked }) ||
+                    AgentApp.allCases.contains(where:{ pad.accessRules[$0].allowsReading })) { confirmOff = true }
                 else { change(enabled) }
             })).labelsHidden().toggleStyle(.switch).controlSize(.small)
         }
@@ -51,7 +59,7 @@ struct MCPStatusSwitch: View {
             Button("キャンセル",role:.cancel) {}
             Button("共有を解除してオフにする",role:.destructive) { change(false) }
         } message: {
-            Text("現在の共有をすべて解除し、返答の受け取りも止めます。再開には新しい共有が必要です。受け取った画像と相手が取得済みのデータは残ります。")
+            Text("現在の共有と「今後も許可」を解除し、返答の受け取りを止めます。保存した作業と受け取った画像は残ります。")
         }
     }
 }
@@ -67,18 +75,48 @@ struct MCPControl: View {
                 Spacer()
                 MCPStatusSwitch(pad:pad,error:$error)
             }
-            Text("MCP は、AI アプリと画像や指示をやり取りする仕組みです。オンにするだけでは画像は送られません。共有する画像と相手は自分で選べます。")
-                .fixedSize(horizontal:false,vertical:true).lineSpacing(3)
-            Text("オン・オフは次回も記憶します。コピーして貼り付ける場合はオフで使えます。")
-                .font(.caption).foregroundStyle(.secondary)
-            if !pad.peers.isEmpty {
-                Text(pad.peers.map(\.label).joined(separator:"  /  ")).foregroundStyle(.secondary)
-                    .lineLimit(2).help(pad.peers.map(\.label).joined(separator:"\n"))
-                if pad.peers.contains(where:{ $0.serverVersion != MCP.version }) {
-                    Text("別バージョンの接続があります。AI アプリを再起動してください。Claude の拡張は新しいものを入れ直してください。")
+            Text("MCPで接続すると、許可したAIアプリが画像と注釈を読み取り、修正後の画像を返せます。")
+                .fixedSize(horizontal:false,vertical:true).lineSpacing(2)
+            if pad.mcpEnabled {
+                Divider().padding(.vertical,4)
+                Text("AIアクセス許可").font(.headline)
+                ForEach(AgentApp.allCases) { app in
+                    HStack(spacing:8) {
+                        let connected = pad.peers.contains { $0.application == app && $0.supportsAccess == true }
+                        Circle().fill(connected ? Color.green : muted.opacity(0.32))
+                            .frame(width:7,height:7).accessibilityHidden(true)
+                        Text(app.title).fontWeight(.medium)
+                        if connected {
+                            Text("接続中").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Picker(app.title + "のアクセス許可",selection:Binding(
+                            get:{ pad.accessRules[app] },
+                            set:{ rule in
+                                do {
+                                    try pad.setAccess(app,to:rule)
+                                    error = ""
+                                } catch let issue { error = issue.localizedDescription }
+                            }
+                        )) {
+                            ForEach(AccessRule.allCases,id:\.self) { rule in
+                                Text(rule.title).tag(rule)
+                            }
+                        }.labelsHidden().pickerStyle(.menu).frame(width:222)
+                    }
+                }
+                Text("設定は同じアプリのすべてのチャットに適用されます。「開いている画像のみ」では、画像を切り替えるとアクセス対象も変わります。")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                if pad.peers.contains(where:{ $0.application == nil && $0.supportsAccess == true }) {
+                    Text("接続元を確認できないアプリには、依頼ごとに「今回のみ許可」を選べます。")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                }
+                if pad.peers.contains(where:{ $0.supportsAccess != true }) {
+                    Text("旧版の接続があります。AIアプリを再起動してください。Claudeの拡張は新しいものを入れ直してください。")
                         .font(.callout).fixedSize(horizontal:false,vertical:true)
                 }
             }
+            if let issue = pad.rulesIssue { Text(issue).foregroundStyle(.red) }
             if let issue = pad.connectionIssue { Text(issue).foregroundStyle(.red) }
             if !error.isEmpty { Text(error).foregroundStyle(.red) }
         }
@@ -199,7 +237,7 @@ struct ConnectView: View {
                 setting("引数",value:"--mcp")
             }.padding(10).background(ink.opacity(0.04),in:RoundedRectangle(cornerRadius:10))
             step(4,"設定を保存し、再起動の案内が出たら「再起動」を選びます。")
-            step(5,"DirectorPad の「AIと共有」で接続先を選び、「この内容で共有」を押します。ChatGPT に「DirectorPad の指示を見て」と頼みます。")
+            step(5,"ChatGPTに「DirectorPadで開いている画像を見て」と依頼し、DirectorPadでアクセスを許可します。")
             Text("Web 版やメニューがない場合は、画像をコピーして ⌘V で貼り付けられます。")
                 .font(.callout).foregroundStyle(.secondary).lineSpacing(2).fixedSize(horizontal:false,vertical:true)
             if pad.board != nil { CopyForChat(pad:pad) }
@@ -227,7 +265,7 @@ struct ConnectView: View {
                 Button("拡張を保存…",action:saveExtension)
             }.padding(.leading,30)
             step(2,"Claude Desktop で内容を確認し、拡張をインストールして有効にします。")
-            step(3,"接続中になったら「AIと共有」で Claude を選びます。Claude に「DirectorPad の最新の指示を確認して」と伝えます。")
+            step(3,"Claudeに「DirectorPadで開いている画像を見て」と依頼し、DirectorPadでアクセスを許可します。")
             Text("開けない場合は拡張を保存し、Claude の設定 → デスクトップアプリ → 拡張機能の管理 → 詳細設定から追加します。組織の設定で制限される場合があります。")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true).lineSpacing(2)
             if !feedback.isEmpty { Text(feedback).foregroundStyle(.secondary).font(.caption) }
@@ -246,7 +284,7 @@ struct ConnectView: View {
                 copied = clipboard.setString(command,forType:.string)
             }
             step(2,"Codex で新しいセッションを開き、上の表示が「接続中」に変わるのを確認します。")
-            step(3,"「AIと共有」で相手を選び、Codex に「DirectorPad の指示を反映して、修正後の画像を返して」と伝えます。")
+            step(3,"Codexに「DirectorPadの指示を反映して、修正後の画像を返して」と依頼し、DirectorPadでアクセスを許可します。")
         }
     }
 
@@ -257,6 +295,7 @@ struct ConnectView: View {
     private var contents: some View {
         VStack(alignment:.leading,spacing:15) {
             MCPControl(pad:pad)
+            Text("接続方法").font(.headline)
             Picker("使うアプリ",selection:$client) {
                 ForEach(AIClient.allCases,id:\.self) { app in Text(app.rawValue).tag(app) }
             }.pickerStyle(.segmented).labelsHidden()

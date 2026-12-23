@@ -42,6 +42,7 @@ struct StorageView: View {
             }.padding(14).background(.black.opacity(0.04),in:RoundedRectangle(cornerRadius:12))
             VStack(alignment:.leading,spacing:5) {
                 Text("AI に渡すとき").font(.headline)
+                Text("MCPで画像を渡すと、注釈の座標や文字、指示文、返答用のファイルパスも渡ります。パスにはMacのユーザー名が含まれることがあります。アクセス範囲は「AI 接続」で変更できます。")
                 Text("MCPで共有した内容や、チャットに貼り付けて送った画像は、相手のサービスで扱われます。こちらで削除しても、相手が取得したコピーは消えません。")
             }
             VStack(alignment:.leading,spacing:5) {

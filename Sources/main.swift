@@ -4,6 +4,7 @@ import Carbon
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     let pad: Pad
     private let lease: EditorLease
+    private let accessDialog = AccessDialogPresenter()
     private lazy var toolbar = WorkspaceToolbar(pad)
     var window: NSWindow!
     var status: NSStatusItem!
@@ -30,6 +31,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         window.center()
         window.setFrameAutosaveName("Workspace")
         pad.window = window
+        pad.onPromptChanged = { [weak self] prompt in
+            guard let self else { return }
+            self.accessDialog.present(prompt,pad:self.pad)
+        }
         menu()
         pad.activate()
         var spec = EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))

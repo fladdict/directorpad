@@ -32,12 +32,21 @@ with tempfile.TemporaryDirectory(prefix="Pad extension ") as temp:
         assert info["serverInfo"]["version"] == manifest["version"] == app["CFBundleShortVersionString"]
         tools = send("tools/list", {})["tools"]
         assert {t["name"] for t in tools} == {t["name"] for t in manifest["tools"]}
+        assert {"get_canvas", "list_canvases", "add_result"} <= {t["name"] for t in tools}
         setting = base / "Library/Application Support/DirectorPad/mcp-enabled.json"
         assert not json.loads(setting.read_text())
+        queue = setting.parent / "access-queue"
+        assert not list(queue.iterdir())
         request = {"name":"list_shared_requests","arguments":{}}
         assert send("tools/call",request)["isError"]
+        for method in ("get_canvas", "list_canvases"):
+            assert send("tools/call", {"name":method, "arguments":{}})["isError"]
         setting.write_text("true")
         assert send("tools/call",request)["content"][0]["text"] == "[]"
+        for method in ("get_canvas", "list_canvases"):
+            result = send("tools/call", {"name":method, "arguments":{}})
+            assert result["isError"] and "起動" in result["content"][0]["text"]
+        assert not list(queue.iterdir())
         client.stdin.close()
         assert client.wait(timeout=5) == 0
     print("PASS  bundled Claude extension, version agreement, startup, advertised tools, live enable")

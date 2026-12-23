@@ -14,10 +14,14 @@ struct ConnectionState {
     let peers: [Peer]
     let token: UUID?
     let requests: [Request]?
+    let pending: [AccessCall]
+    let shouldNotify: Bool
 
-    init(_ store: Store, lastToken: UUID? = nil, force: Bool = true) throws {
+    init(_ store: Store, lastToken: UUID? = nil, force: Bool = true, poll: Bool = false) throws {
         enabled = store.mcpEnabled
         peers = try store.connections()
+        pending = enabled && poll ? try store.pendingAccess(for:peers) : []
+        shouldNotify = poll
         // Sample before scanning, so a concurrent update will trigger another scan.
         token = store.requestToken
         requests = force || token != lastToken ? try store.requests() : nil
@@ -41,6 +45,9 @@ final class ConnectionMonitor {
         case .failure:
             // Never keep offering a stale target or show a modal error every second.
             if !pad.peers.isEmpty { pad.peers = [] }
+            if let prompt = pad.accessPrompt { pad.store.cancelAccess(prompt.call) }
+            pad.accessPrompt = nil
+            pad.accessSelections.removeAll()
             if pad.connectionIssue == nil {
                 pad.connectionIssue = "接続状況を確認できません。保存先のアクセス権を確認し、再接続してください。"
             }
@@ -58,7 +65,7 @@ final class ConnectionMonitor {
         let start = generation, store = pad.store, token = lastToken
         let force = Date().timeIntervalSince(lastFullRead) >= 10
         DispatchQueue.global(qos:.utility).async { [weak pad] in
-            let result = Result { try ConnectionState(store,lastToken:token,force:force) }
+            let result = Result { try ConnectionState(store,lastToken:token,force:force,poll:true) }
             DispatchQueue.main.async { [weak pad] in
                 self.polling = false
                 // A user action such as revoke or delete always wins over an older poll.
